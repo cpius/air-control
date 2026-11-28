@@ -10,6 +10,11 @@ The Air exposes several network services; this toolkit uses the ones the app
 actually relies on. Two need no authentication; the third — the main camera
 channel — uses ZWO's RSA challenge handshake.
 
+![The rig dashboard during a night on M52: the last autofocus run and the newest previews](docs/images/dashboard.png)
+
+*The [dashboard](#9-dashboard--every-command-and-event-on-one-page) on a night out
+on M52: the last autofocus sweep with its star close-ups, and the newest previews.*
+
 ## Layout
 
 Run everything from the repository root — `python3 -u planetary/satvideo.py ...`,
@@ -337,6 +342,22 @@ tool in this repo feeds the log without changes. `snapshot.py` freezes the
 page into one self-contained HTML file; `weather.py` is the sky-conditions
 source (Open-Meteo + RainViewer) and works on its own too. `fake_air.py` and
 `demo_data.py` let you develop against the dashboard with no Air on the network.
+
+The Sky card: the cloud forecast for the night, dew spread, sun and moon, and
+the rain radar centred on the balcony.
+
+![The Sky card: cloud forecast, dew spread, temperature, wind, sun and moon altitude, and a rain radar](docs/images/dashboard-sky.png)
+
+The Guiding card: RMS and peak error in RA and Dec, the error trace with the
+correction pulses under it, and the guider's own events.
+
+![The Guiding card: RMS figures, the RA and Dec error trace with pulses, and the guider event log](docs/images/dashboard-guiding.png)
+
+`/adc` is the page for turning the atmospheric dispersion corrector: the
+colour error right now, which way to move the prisms, and the error over the
+session against the goal and against no ADC at all.
+
+![The ADC correction page: current colour error on Saturn, the instruction to move the prisms together, and the error over time](docs/images/adc.png)
 
 ## 10. Horizon survey — what each balcony can actually see
 
