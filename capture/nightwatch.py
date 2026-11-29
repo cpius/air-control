@@ -30,8 +30,10 @@ ap.add_argument("--exp", type=int, default=60); ap.add_argument("--gain", type=i
 ap.add_argument("--tick", type=float, default=30); ap.add_argument("--stall-min", type=float, default=6)
 ap.add_argument("--soft-delta", type=float, default=0.6); ap.add_argument("--refocus-dc", type=float, default=2.0)
 ap.add_argument("--refocus-min", type=float, default=90); ap.add_argument("--flip-ha", type=float, default=0.3)
-ap.add_argument("--no-flip", action="store_true"); ap.add_argument("--dead-min", type=float, default=10)
+ap.add_argument("--no-flip", action="store_true"); ap.add_argument("--no-guide", action="store_true", help="run unguided: never (re)start guiding"); ap.add_argument("--dead-min", type=float, default=10)
 ap.add_argument("--min-alt", type=float, default=20)
+ap.add_argument("--focus-exp", type=float, default=2.0, help="refocus sweep exposure, s (narrowband: ~10)")
+ap.add_argument("--focus-gain", type=int, default=100, help="refocus sweep gain (narrowband: 252)")
 ap.add_argument("--last-focus-ago", type=float, default=0, help="minutes since the last focus run")
 a = ap.parse_args()
 LAT, LON = 55.689, 12.5553
@@ -148,8 +150,8 @@ def refocus(why):
     say("FOCUS", "refocus (%s) around %d, EAF %.1f C" % (why, pos, temp or float("nan")))
     stop_run("refocus")
     ps = ",".join(str(pos + d) for d in (-400, -300, -200, -100, 0, 100, 200, 300, 400))
-    rc, out = run(["python3", "-u", "focus/fieldsweep.py", "--pos", ps, "--rounds", "2", "--exp", "2", "--gain", "100", "--scale", "%.3f" % (a.scale * 2),
-                   "--hotmap", os.path.join(LOGDIR, "hotmap_585_bin2_warm.npy"), "--park", "best", "--tag", "%s_refocus_%s" % (a.target, time.strftime("%H%M"))], 900)
+    rc, out = run(["python3", "-u", "focus/fieldsweep.py", "--pos", ps, "--rounds", "2", "--exp", "%g" % a.focus_exp, "--gain", str(a.focus_gain), "--scale", "%.3f" % (a.scale * 2),
+                   *(["--hotmap", os.path.join(LOGDIR, "hotmap_585_bin2_warm.npy")] if os.path.exists(os.path.join(LOGDIR, "hotmap_585_bin2_warm.npy")) else []), "--park", "best", "--tag", "%s_refocus_%s" % (a.target, time.strftime("%H%M"))], 900)
     m = re.search(r"best measured (\d+) ; parabola vertex (\d+)", out); pk = re.search(r"parked EAF at (\d+)", out)
     say("FOCUS", ("best %s, vertex %s, parked %s" % (m.group(1), m.group(2), pk.group(1) if pk else "?")) if m else "sweep failed (rc %s) -- focus left at %s" % (rc, eaf()[0]))
     focus_t, focus_temp, base = time.time(), eaf()[1], None
@@ -219,7 +221,9 @@ def tick():
     if base is None and len(good) >= 6:
         base = sorted(x[2] for x in good[:6])[3]; say("FOCUS", "baseline FWHM %.2f\" from the first 6 good subs after focus" % base)
     # guiding
-    if not (st.startswith("Guid") or "Dither" in st or "Settl" in st):    # dither settles are not failures
+    if a.no_guide:
+        pass
+    elif not (st.startswith("Guid") or "Dither" in st or "Settl" in st):    # dither settles are not failures
         bad_guide += 1
         say("GUIDE", "state %s (%d in a row)" % (st, bad_guide))
         if bad_guide >= 3 and alt > a.min_alt: restart_guiding(); bad_guide = 0
