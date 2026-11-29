@@ -30,7 +30,7 @@ resolve the same way for every tool.
 | `planetary/` | Planet video: `satloop.sh`, `satvideo`, the planet hold, search and centring, clip checks, Saturn's moons. |
 | `moon/` | Finding the Moon when pointing is lost, frames of it, the mosaic. |
 | `calibrate/` | Measuring the rig: plate scale, camera angle, ADC, sensor dust, mount rates, recorder throughput. |
-| `capture/` | Deep-sky capture: calibration frames, guiding, a single frame to FITS. |
+| `capture/` | Deep-sky capture: calibration frames, guiding, unattended runs and night plans, a single frame to FITS. |
 | `horizon/` | The horizon survey and the batches that ran it. |
 | `dashboard/` | The rig dashboard, live log page, weather, and a fake Air for offline work. |
 | `tests/` | Offline tests: `tests/test_satloop.zsh`, `tests/test_clipcheck_verdicts.py`, `tests/test_satvideo_replay.py`. |
@@ -450,9 +450,16 @@ keep the Bayer mosaic, so every metric folds 2×2 superpixels first).
 | `pointing/fixpoint.py` | Solve, walk the sync in to the JNow truth, goto, repeat until the target is centred. |
 | `pointing/drift.py` | Polar-alignment drift test: plate-solve one field for N minutes, fit the Dec drift. |
 | `capture/grab.py` | One fresh preview frame to a 16-bit FITS. |
-| `capture/nightwatch.py` | Unattended deep-sky supervisor: measures each sub, restarts guiding or the sequence, refocuses, re-centres. |
+| `capture/nightwatch.py` | Unattended deep-sky supervisor: measures each sub, restarts guiding or the sequence, refocuses, re-centres. `--no-guide` runs unguided. |
 | `capture/subwatch.py` | Follow an autorun folder on the Air's share and measure each sub as it lands (FWHM, ecc, stars). |
 | `capture/pnhold.py` | Lucky imaging of a small bright deep-sky target: hold it on the focus page and save every short sub. |
+| `capture/fmarun.py`, `capture/nightplan.py` | Unguided FMA180 runs: short raw subs with a plate-solve re-centre every few minutes; a JSON plan of targets run back to back with joystick slews only (never a pier flip). |
+| `capture/switchtarget.py` | Unattended C8 target switch at a set time: stop nightwatch and the autorun, temperature-correct the EAF, goto the next target. |
+| `capture/previewwatch.py`, `capture/subpreview.py` | Show every new sub in the dashboard's preview pane (FMA `.npy` runs, autorun `.fit` subs) without touching the camera. |
+| `capture/skywait.py` | Wait for a clear gap: count stars in a preview frame every few seconds; `CLEAR` after enough good frames in a row. |
+| `capture/guidetest.py`, `capture/exposureladder.py` | Is guiding helping? Guided and unguided subs interleaved; star shape against exposure length (optics and vibration vs the mount). |
+| `capture/landmark_mosaic.py`, `capture/moonburst.py` | Mosaic of a landmark on an alt/az grid; a short aligned and averaged burst from the main camera. |
+| `planetary/venusshot.py` | Venus with the C8: guarded goto, spiral search, Jacobian centring, auto-exposed burst, shift-and-add of the sharpest frames. |
 | `planetary/centre_planet.py`, `focus/focusstar.py`, `focus/focus_planet.py` | Goto-based centring; interleaved star focus sweep; V-curve focus on a planet's disc. |
 | `focus/focus_blurscale.py`, `focus/focus_texture.py`, `focus/focus_descend.py` | Focus metrics on the lunar surface for when the image is a blur (superpixel-folded, cloud-tolerant). |
 | `focus/fieldsweep.py`, `focus/texfocus.py` | Interleaved focus sweeps: median FWHM of SNR-gated stars on a rich field; lunar surface texture. |
