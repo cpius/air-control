@@ -455,8 +455,13 @@ keep the Bayer mosaic, so every metric folds 2×2 superpixels first).
 | `capture/pnhold.py` | Lucky imaging of a small bright deep-sky target: hold it on the focus page and save every short sub. |
 | `planetary/centre_planet.py`, `focus/focusstar.py`, `focus/focus_planet.py` | Goto-based centring; interleaved star focus sweep; V-curve focus on a planet's disc. |
 | `focus/focus_blurscale.py`, `focus/focus_texture.py`, `focus/focus_descend.py` | Focus metrics on the lunar surface for when the image is a blur (superpixel-folded, cloud-tolerant). |
-| `focus/fieldsweep.py`, `focus/texfocus.py` | Interleaved focus sweeps: median FWHM of SNR-gated stars on a rich field; lunar surface texture. |
+| `focus/fieldsweep.py`, `focus/texfocus.py` | Interleaved focus sweeps: median FWHM of SNR-gated stars on a rich field (shown live in the dashboard's Focus pane); lunar surface texture. |
 | `focus/discscan.py` | Focus from far out: fit a grossly defocused star's disc at several EAF positions and extrapolate. |
+| `focus/manualfocus.py`, `focus/starmeter.py`, `focus/starsize.py`, `focus/fieldfwhm.py` | Live meters for focusing by hand (a helical focuser, the guide knob): frame sharpness, star FWHM fitted on the raw Bayer pixels, the brightest star's size through a 3 nm filter, median FWHM of field stars. |
+| `focus/donutsize.py`, `focus/donutstack.py` | Far from focus: a defocused star's diameter is linear in the distance to focus, so two readings give direction and distance; a stacked-star version for faint narrowband fields. |
+| `focus/nbfocus.py` | Narrowband focus sweep on the brightest real stars, with hot pixels removed first (they fool `fieldsweep.py` through 3 nm). |
+| `focus/guidescene.py`, `focus/guidestar.py` | Focus the 585 Air's on-axis guide sensor with its knob: on a far landmark by day, or on a star. |
+| `focus/eafmove.py`, `focus/eafscan.py` | Move the EAF in hand-sized steps for visual focusing; scan for focus from scratch on any target with a new camera train. |
 | `lib/focusrun.py`, `focus/focuslog2run.py` | The run folder the dashboard's Focus pane reads, so planet sweeps show there too; rebuild one from an old log. |
 | `calibrate/collim.py` | Collimation and star test on a defocused star: shadow offset, ellipticity, ring brightness by sector. |
 | `docs/RPC_METHODS.md` | Full method map for 4700 and 4400, extracted from the app. |

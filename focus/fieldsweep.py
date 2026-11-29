@@ -177,6 +177,7 @@ def measure(img):
         noise = math.sqrt(max(math.pi * smaj * smin * 4, 1)) * float(sigm[y, x])
         if noise <= 0 or flux / noise < a.snr:
             continue
+        if not stars: first = (x, y)
         stars.append((smaj * SIG2FWHM, smin * SIG2FWHM, peak / max(flux, 1)))
         if len(stars) >= 300:
             break
@@ -184,12 +185,33 @@ def measure(img):
         return dict(n=0, ndet=len(ys))
     s = np.array(stars)
     fw = np.sqrt(s[:, 0] * s[:, 1])
-    return dict(n=len(s), fwhm=float(np.median(fw)), fwhm_as=float(np.median(fw)) * a.scale,
+    return dict(star=first, n=len(s), fwhm=float(np.median(fw)), fwhm_as=float(np.median(fw)) * a.scale,
                 ecc=float(np.median(s[:, 0] / s[:, 1])), conc=float(np.median(s[:, 2])) * 1000,
                 p25=float(np.percentile(fw, 25)), p75=float(np.percentile(fw, 75)), ndet=len(ys))
 
 
 res = {p: [] for p in POS}
+# Dashboard FOCUS pane (dashboard.read_focus_run): step%03d.json + step%03d.png per frame, summary.json at the end.
+from recorder import rec
+from daypipes import save_png
+import json
+RUN = os.path.join(a.outdir, "run_%s_%s" % (a.tag, time.strftime("%H%M%S")))
+os.makedirs(RUN, exist_ok=True)
+rec.note("fieldsweep %s: %s x%d rounds" % (a.tag, a.pos, a.rounds), device="focuser")
+rec.artifact("focus_run", RUN)
+NSTEP = [0]
+def pane_step(pos, got, rnd, m, img):
+    NSTEP[0] += 1; k = NSTEP[0]
+    rec_ = dict(step=k, label="%d r%d" % (got, rnd), focuser=got, requested=pos, exposure_s=a.exp, gain=a.gain,
+                time=time.strftime("%H:%M:%S"), metric="median FWHM (%d stars)" % m.get("n", 0), unit='"',
+                higher_is_better=False, score=round(m["fwhm_as"], 3) if m.get("n") else None, rejected=not m.get("n"),
+                stars=m.get("n", 0), ecc=m.get("ecc"), conc=m.get("conc"))
+    if m.get("n"):
+        x, y = m["star"]; r = 24
+        L = lum(img); cut = L[max(0, y - r):y + r + 1, max(0, x - r):x + r + 1]
+        save_png(np.kron(cut, np.ones((3, 3))), os.path.join(RUN, "step%03d.png" % k))
+        rec_["star_x"], rec_["star_y"] = x, y
+    json.dump(rec_, open(os.path.join(RUN, "step%03d.json" % k), "w"))
 p = Pipes()
 t0 = time.time()
 try:
@@ -205,6 +227,8 @@ try:
             res[pos].append(m)
             fn = os.path.join(a.outdir, "%s_%s_r%d_eaf%d" % (time.strftime("%H%M%S"), a.tag, rnd, got))
             np.save(fn + ".npy", img.astype(np.uint16))
+            pane_step(pos, got, rnd, m, img)
+            rec.artifact("preview", save_png(img, fn + ".png", shrink=2), eaf=got)
             if m["n"]:
                 log("  EAF %6d  stars %3d/%4d  FWHM %5.2f px = %4.2f\"  (IQR %.2f-%.2f)  ecc %.2f  conc %.2f  fresh=%s  [%.0fs]" % (
                     got, m["n"], m["ndet"], m["fwhm"], m["fwhm_as"], m["p25"], m["p75"], m["ecc"], m["conc"], info.get("fresh"), time.time() - t0))
@@ -230,5 +254,7 @@ try:
     park = None if a.park == "none" else (best if a.park == "best" else int(a.park))
     if park is not None:
         move_to(p, park); log("parked EAF at %d (arrived from above)" % focuser_pos(p))
+    json.dump(dict(vertex=round(vert, 1) if vert else None, parked=focuser_pos(p), best=best, finished=True), open(os.path.join(RUN, "summary.json"), "w"))
+    rec.artifact("focus_run", RUN)
 finally:
     p.close()
