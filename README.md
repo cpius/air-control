@@ -445,10 +445,17 @@ keep the Bayer mosaic, so every metric folds 2×2 superpixels first).
 | `planetary/donutcentre_live.py`, `planetary/adclive.py` | Centre a planet from its defocused donut; live ADC readout that keeps the planet in the crop. |
 | `moon/moonmosaic.py`, `moon/cloudwatch_limb.py` | Whole-Moon mosaic from register gotos; wait for clear sky at the limb, then measure sharpness. |
 | `pointing/joyslew.py` | Joystick slew closed on the mount register, chunked and capped, aborts on a register jump. |
-| `pointing/astapsolve.py` | Blind-solve a sparse, defocused frame with ASTAP, fed our own star detections as a synthetic image (0.2 s instead of 15 min). |
+| `pointing/astapsolve.py` | Blind-solve a sparse, defocused frame with ASTAP, fed our own star detections as a synthetic image (0.2 s instead of 15 min); a focused frame falls back to ASTAP's own detector on the real image. |
 | `pointing/scalesolve.py` | Solve a tiny field against a Gaia cone when the scale is known and the position only to a few degrees. |
 | `pointing/fixpoint.py` | Solve, walk the sync in to the JNow truth, goto, repeat until the target is centred. |
 | `pointing/drift.py` | Polar-alignment drift test: plate-solve one field for N minutes, fit the Dec drift. |
+| `pointing/pa3p.py`, `pointing/paadjust.py`, `pointing/polehome.py` | Polar alignment by plate solving: fit the RA axis from 3+ solved points; a live readout while you turn the knobs; coarse tripod alignment from the home position. |
+| `pointing/solvegoto.py`, `pointing/solvealign.py`, `pointing/fmalign.py` | Put a J2000 target on a chosen FMA pixel by solving and moving; finder alignment by plate solving, or live while you nudge the finder in its clamp. |
+| `pointing/boresight.py`, `pointing/boreflex.py`, `pointing/scenebore.py` | Where each camera points: against the Moon, C8 vs FMA across poses (flexure), and the C8 inside the FMA field from any textured scene. |
+| `pointing/c8centre.py`, `pointing/c8find.py` | Centre a bright extended target in the C8 without the FMA; find the Moon in the C8 from the FMA's measured sky mapping. |
+| `pointing/mooncentre.py`, `pointing/moonfind.py`, `pointing/discscore.py` | Centre the Moon with a measured RA/Dec-to-pixel Jacobian; find it when the mount is not on the pole; tell the daytime Moon from lit cloud. |
+| `pointing/brightraster.py` | Raster a small alt/az grid and report where the field is brightest (a narrow-field camera on lit windows). |
+| `lib/planetephem.py` | Low-precision planet ephemeris (~1′), no library needed; same call shape as `moonephem`. |
 | `capture/grab.py` | One fresh preview frame to a 16-bit FITS. |
 | `capture/nightwatch.py` | Unattended deep-sky supervisor: measures each sub, restarts guiding or the sequence, refocuses, re-centres. |
 | `capture/subwatch.py` | Follow an autorun folder on the Air's share and measure each sub as it lands (FWHM, ecc, stars). |

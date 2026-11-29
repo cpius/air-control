@@ -34,7 +34,7 @@ g = np.load(a.npy).astype(float)
 med3 = ndimage.median_filter(g, 3)
 resid = g - med3; s = 1.4826 * np.median(np.abs(resid - np.median(resid)))
 hot = resid > 8 * s                      # isolated single-pixel outliers: hot pixels, cosmics
-g[hot] = med3[hot]; g = ndimage.median_filter(g, 3)
+g[hot] = med3[hot]; g_clean = g.copy(); g = ndimage.median_filter(g, 3)
 log_hot = int(hot.sum())
 dog = ndimage.gaussian_filter(g, a.s1) - ndimage.gaussian_filter(g, a.s2)
 sig = 1.4826 * np.median(np.abs(dog - np.median(dog)))
@@ -63,15 +63,31 @@ syn += np.random.default_rng(3).normal(0, 20, syn.shape)
 base = os.path.splitext(os.path.basename(a.npy))[0] + "_synth"
 png = os.path.join(ASTAP, "work", base + ".png")
 cv2.imwrite(png, np.clip(syn, 0, 65535).astype(np.uint16))
-ini = png[:-4] + ".ini"
-if os.path.exists(ini): os.remove(ini)
-cmd = [os.path.join(ASTAP, "bin", "astap_cli"), "-f", png, "-fov", "%.4f" % a.fov, "-r", str(a.radius), "-ra", "%.4f" % a.ra,
-       "-spd", "%.3f" % (a.dec + 90), "-d", os.path.join(ASTAP, "db"), "-D", "d20", "-z", "1", "-s", "30"]
-print("running:", " ".join(cmd), flush=True)
-out = subprocess.run(cmd, capture_output=True, text=True, timeout=600).stdout
-for line in out.splitlines():
-    if re.search(r"stars found|Solution found|Solved in|No solution|quads", line): print("  astap:", line.strip(), flush=True)
-if not os.path.exists(ini) or "PLTSOLVD=T" not in open(ini).read():
+def astap(png, extra=(), timeout=600):
+    ini = png[:-4] + ".ini"
+    if os.path.exists(ini): os.remove(ini)
+    cmd = [os.path.join(ASTAP, "bin", "astap_cli"), "-f", png, "-fov", "%.4f" % a.fov, "-r", str(a.radius), "-ra", "%.4f" % a.ra,
+           "-spd", "%.3f" % (a.dec + 90), "-d", os.path.join(ASTAP, "db"), "-D", "d20", *extra]
+    print("running:", " ".join(cmd), flush=True)
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout
+    except subprocess.TimeoutExpired:
+        print("  astap: timed out after %ds" % timeout, flush=True); return None
+    for line in out.splitlines():
+        if re.search(r"stars found|Solution found|Solved in|No solution|quads", line): print("  astap:", line.strip(), flush=True)
+    return ini if os.path.exists(ini) and "PLTSOLVD=T" in open(ini).read() else None
+
+ini = astap(png, ("-z", "1", "-s", "30"))
+if ini is None:
+    # 2026-11-28: a FOCUSED FMA/664 field (1-superpixel stars) failed the synthetic path even whole-sky -- the
+    # 3x3 median erases sharp stars, so the detections were the leftovers. ASTAP's own detector on the real
+    # (hot-pixel-cleaned, unmedianed) frame solved it in 0 s. Same PNG orientation, so the parsing below holds.
+    r = g_clean - np.percentile(g_clean, 1); r = np.clip(r / max(r.max(), 1) * 65535, 0, 65535)
+    png = os.path.join(ASTAP, "work", os.path.splitext(os.path.basename(a.npy))[0] + "_real.png")
+    cv2.imwrite(png, r.astype(np.uint16))
+    print("synthetic path failed -- retrying on the real frame", flush=True)
+    ini = astap(png, ("-s", "50"), timeout=90)
+if ini is None:
     sys.exit("NO SOLUTION")
 t = open(ini).read(); v = {k: float(x) for k, x in re.findall(r"^(CRVAL[12]|CD[12]_[12]|CRPIX[12])=\s*([-0-9.Ee+]+)", t, re.M)}
 CD = np.array([[v["CD1_1"], v["CD1_2"]], [v["CD2_1"], v["CD2_2"]]]); inv = np.linalg.inv(CD)
