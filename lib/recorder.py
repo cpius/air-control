@@ -86,7 +86,7 @@ DEVICES = {
                     "get_current_img", "set_sequence", "set_page"),
     },
     "system": {
-        "events": {"PiStatus", "Shutdown", "Reboot", "WifiStatus", "BatteryStatus",
+        "events": {"PiStatus", "Station", "Shutdown", "Reboot", "WifiStatus", "BatteryStatus",
                    "DiskFull", "TempWarning"},
         "methods": ("pi_", "test_connection", "get_device_state", "get_power_supply",
                     "get_verify_str", "verify_client", "noop", "get_app_setting",
@@ -97,7 +97,8 @@ DEVICES = {
 # Events that are pure telemetry: correct, frequent, and not worth a row of the
 # reader's attention unless something else has gone wrong. The dashboard folds
 # these into a counter by default and expands them on demand.
-NOISY_EVENTS = {"GuideStep", "PiStatus", "LoopingExposures", "ContinuousExposure"}
+# Station is the Air's Wi-Fi signal every ~6 s; the dashboard's link tiles show it.
+NOISY_EVENTS = {"GuideStep", "PiStatus", "Station", "LoopingExposures", "ContinuousExposure"}
 
 
 def classify(name=None, event=None, port=None):
