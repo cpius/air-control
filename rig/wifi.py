@@ -23,7 +23,7 @@ station link -- a different knob that is easy to mistake for this one.
     python3 rig/wifi.py list            # saved networks
     python3 rig/wifi.py select <arg>    # join one (MOVES THE LINK -- may drop you)
 """
-import argparse, json, os, sys
+import argparse, json, os, sys, time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 from air_rpc import Air
@@ -46,12 +46,25 @@ def band(freq):
     return f"{f}MHz"
 
 
-def quality(sig):
-    """Signal level in dBm -> a word, because -70 is where this rig breaks."""
+def quality(sig, freq=None):
+    """Signal level in dBm -> a word, per band.
+
+    2.4 GHz: -70..-72 dropped commands on 2026-08-23. 5 GHz: on 2026-11-25 the east
+    balcony ran at -81..-85 dBm with 0/30 dropped probes, ~18 ms Alpaca and 1-5 MB/s,
+    so 5 GHz is graded on that evidence rather than the 2.4 GHz line.
+    """
     try:
         s = int(sig)
     except (TypeError, ValueError):
         return ""
+    if band(freq) == "5GHz":
+        if s >= -65:
+            return "strong"
+        if s >= -75:
+            return "ok"
+        if s >= -85:
+            return "MARGINAL - works (11-25: -83, 0 drops), little headroom"
+        return "UNUSABLE"
     if s >= -55:
         return "strong"
     if s >= -65:
@@ -77,7 +90,7 @@ def show(rows):
         if freq is not None:
             bits.append(f"{band(freq):7s}")
         if sig is not None:
-            bits.append(f"{sig:>5} dBm {quality(sig):24s}")
+            bits.append(f"{sig:>5} dBm {quality(sig, freq):24s}")
         extra = {k: v for k, v in r.items()
                  if k not in ("ssid", "name", "freq", "frequency", "channel",
                               "sig_lev", "signal", "rssi")}
@@ -107,6 +120,13 @@ def main():
         elif a.cmd == "scan":
             r = air.call("pi_station_scan", [], timeout=30)
             res = r.get("result", r)
+            if res == []:
+                # The first call only starts the scan and returns []; results
+                # are there a few seconds later (seen 2026-11-23).
+                log.info("scan returned nothing yet; asking again in 4 s")
+                time.sleep(4)
+                r = air.call("pi_station_scan", [], timeout=30)
+                res = r.get("result", r)
             print("visible networks:")
             show(res)
             print("\nA 2.4GHz row for the SSID you use is the one you want. If the "

@@ -18,3 +18,8 @@ focus-points.json
 
 # Editor/backup copies
 *.bak
+
+# Hand-run session logs and scratch images at the top level
+sess*.log
+sess.txt
+/focus-compare.png

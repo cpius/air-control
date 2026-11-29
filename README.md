@@ -428,7 +428,7 @@ keep the Bayer mosaic, so every metric folds 2×2 superpixels first).
 | `rig/find_methods.py` | Enumerate implemented RPC methods (silence / `103`-vs-reply oracle). |
 | `rig/smoke_test.py` | End-to-end Alpaca capture: connect, subframe, expose, read pixels. |
 | `lib/airlog.py` | Logging core: levelled logger + the per-second progress ticker every slow operation uses. |
-| `dashboard/dashboard.py` | Live rig dashboard on :8765 — weather, focus, preview, commands out, messages in by subsystem. |
+| `dashboard/dashboard.py` | Live rig dashboard on :8765 — weather, the Air's Wi-Fi link, focus, preview, guiding, and one timeline of commands out and messages in. |
 | `dashboard/adc.html` | `/adc` on the dashboard: the live colour error from `planetary/adclive.py`, for turning the ADC. |
 | `lib/recorder.py` | The tap inside `air_rpc.Air` that writes every command/reply/event to `~/ASICAP/dashboard/data/*.jsonl` (`ASICAP_DASHBOARD_DIR` moves it). |
 | `dashboard/snapshot.py` | Freeze the dashboard into one self-contained HTML file. |
@@ -438,7 +438,8 @@ keep the Bayer mosaic, so every metric folds 2×2 superpixels first).
 | `rig/recover.py`, `rig/restore_mount.py`, `pointing/resync.py` | Bring the rig back after an Air restart or a lost pointing model. |
 | `rig/pcap_rpc.py` | Turn a tcpdump of the ASIAIR app into a readable RPC transcript: how the app's mount re-attach was found. |
 | `rig/primecam.py` | After an Air boot, reopen the camera and take one frame, so `get_current_img` stops answering "there is no image now". |
-| `rig/wifi.py`, `pointing/lock.py` | Force the 2.4 GHz band; guarantee a single client on the mount. |
+| `rig/antennatest.py`, `rig/macwifi.py`, `rig/antenna_report.py` | Measure the Air's (or this Mac's) Wi-Fi link under one labelled condition, the same way every time; collect the runs into an antenna × band × place table. |
+| `rig/wifi.py`, `pointing/lock.py` | Force the 2.4 GHz band and grade the signal per band; guarantee a single client on the mount. |
 | `planetary/planet_track.py` | Closed-loop planet centring with joystick pulses, 1.5–2.8 Hz, runs during AVI recording. |
 | `planetary/satseeing.py`, `planetary/cliploop.sh` | Hold Saturn and measure seeing every few minutes; record clips back to back with no gotos (safe past transit). |
 | `planetary/clipseeing.py`, `planetary/pullbyseeing.py` | Tip-tilt seeing per finished clip; copy a night's AVIs off the Air best-seeing first. |

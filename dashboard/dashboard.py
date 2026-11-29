@@ -10,14 +10,16 @@ point: the dashboard must never be able to disturb the session it is watching.
 /adc is a separate page for turning the ADC: the live colour error from
 planetary/adclive.py (adc-<date>.jsonl in the data dir) and its Saturn crops.
 
-Six panes, in the order they matter at 2 a.m.:
+Panes, in the order they matter at 2 a.m.:
 
     sky        conditions now, the 30-minute outlook, radar, Sun and Moon
     dew heater the corrector ring: dewctl's duty, watts, margin, and why it is blocked
     focus      the most recent sweep: V-curve, per-step measurements, closeups
     preview    the recent frames off the camera, newest first, paged
-    commands   every request sent to the Air, with round-trip time and errors
-    feedback   every message the Air sent back, split by subsystem
+    air link   Wi-Fi signal, quality, band and frequency, reply round trips
+    traffic    one timeline: every request sent to the Air (round trip, result or
+               error) and every message it sent back, filterable by subsystem
+    guiding    the guide graph and RMS, when rig/guidelog.py is recording
 
 `--root` bounds what may be served. Image paths arrive from a log file and are
 resolved against it, so a path outside the root is refused rather than read;
@@ -59,7 +61,8 @@ DEVICE_ORDER = ["mount", "camera", "guide", "focuser", "solver", "system", "app"
 # Hidden from the commands pane: the 4700 handshake every connection makes, and
 # read-only status polls. Still in the log on disk.
 POLL_METHODS = {"get_verify_str", "verify_client", "pi_is_verified",
-                "get_power_supply", "get_camera_state", "get_app_state"}
+                "get_power_supply", "get_camera_state", "get_app_state",
+                "pi_station_state"}    # antennatest polls it; the link tiles show what it says
 MAX_GUIDE_STEPS = 900      # ~1 h at one guide frame every 4 s
 GUIDE_EVENTS = {"StartGuiding", "GuidingStopped", "StarLost", "StarSelected", "SettleBegin",
                 "SettleDone", "StartCalibration", "CalibrationComplete", "CalibrationFailed",
@@ -145,6 +148,10 @@ def build_feedback(rows):
         if r.get("kind") != "event":
             continue
         d = r.get("device", "other")
+        if r.get("event") == "Station":
+            # The Air's Wi-Fi signal, every ~6 s. Older logs filed it under camera and not as
+            # chatter; the link tiles show it now, so in the timeline it is routine system noise.
+            d, r = "system", dict(r, noisy=True)
         by.setdefault(d, [])
         if r.get("noisy"):
             key = (d, r.get("event"))
@@ -155,6 +162,109 @@ def build_feedback(rows):
     return ({d: v[-MAX_EVENTS_PER_DEVICE:] for d, v in by.items() if v},
             {"%s/%s" % k: v for k, v in noise.items()},
             {d: len(v) for d, v in by.items() if v})
+
+
+# ---------------------------------------------------------------------------
+# Wi-Fi link: how well the Air hears the router. A dropped scope_move ["none"]
+# leaves the mount slewing, so this is a safety reading (see rig/wifi.py).
+#   signal     the Air's own 4700 "Station" event, {"sig_lev": dBm}, every ~6 s
+#              while anything holds a 4700 socket -- nothing has to ask for it
+#   band/freq  only in a pi_station_state reply, so as fresh as the last tool
+#              that asked (rig/wifi.py state, rig/antennatest.py). The band only
+#              moves with pi_set_5g plus the phone step, so an old reading is
+#              probably still right; the page prints when it was taken.
+#   reply ms   round trips of every recorded reply, the link as the tools feel it
+# ---------------------------------------------------------------------------
+
+LINK_SERIES = 150          # ~15 min of Station events
+LINK_WINDOW_S = 600        # reply latency and timeouts over the last 10 min
+_station = {"key": None, "reply": None}
+
+
+def _channel(freq):
+    try:
+        f = int(freq)
+    except (TypeError, ValueError):
+        return None
+    if f == 2484:
+        return 14
+    if 2412 <= f <= 2472:
+        return (f - 2407) // 5
+    if 5000 <= f <= 5900:
+        return (f - 5000) // 5
+    return None
+
+
+def _station_reply_before(data_dir, max_files=10):
+    """Newest ok pi_station_state reply in the logs BEFORE today's, cached on their mtimes.
+    Only lines naming the method are parsed, so a 17 MB guiding night costs a substring scan."""
+    files = _logs(data_dir)[:-1][-max_files:]
+    key = tuple((p, os.path.getmtime(p)) for p in files)
+    if key == _station["key"]:
+        return _station["reply"]
+    found = None
+    for p in reversed(files):
+        with open(p, "rb") as f:
+            for line in f:
+                if b'"pi_station_state"' not in line or b'"reply"' not in line:
+                    continue
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                if r.get("ok") and isinstance(r.get("result"), dict) and r["result"].get("freq"):
+                    found = r
+        if found:
+            break
+    _station["key"], _station["reply"] = key, found
+    return found
+
+
+def build_link(rows, data_dir=DATA):
+    sys.path.insert(0, os.path.join(HERE, "..", "rig"))
+    from wifi import band, quality          # the one copy of the dBm thresholds
+
+    series, reply = [], None
+    for r in rows:
+        if r.get("kind") == "event" and r.get("event") == "Station":
+            s = (r.get("data") or {}).get("sig_lev")
+            if s is not None:
+                series.append([r.get("t"), s])
+        elif (r.get("kind") == "reply" and r.get("method") == "pi_station_state" and r.get("ok")
+              and isinstance(r.get("result"), dict)):
+            reply = r
+            if r["result"].get("sig_lev") is not None:
+                series.append([r.get("t"), r["result"]["sig_lev"]])
+    series.sort(key=lambda p: p[0] or "")
+    reply = reply or _station_reply_before(data_dir)
+    if not series and not reply:
+        return None
+
+    st = (reply or {}).get("result") or {}
+    freq = st.get("freq")
+    sig_t, sig = series[-1] if series else (None, None)
+
+    # Round trips and timeouts over the last LINK_WINDOW_S, per port.
+    cut = time.time() - LINK_WINDOW_S
+    rtt, timeouts = {}, 0
+    for r in rows:
+        if r.get("kind") != "reply" or (_epoch(r.get("t")) or 0) < cut:
+            continue
+        if r.get("ok") and r.get("dt") is not None:
+            rtt.setdefault(str(r.get("port")), []).append(r["dt"])
+        elif "timeout" in str(r.get("error") or "").lower():
+            timeouts += 1
+    med = {p: {"ms": round(1000 * sorted(v)[len(v) // 2]), "n": len(v)} for p, v in rtt.items()}
+
+    return {
+        "sig": sig, "sig_t": sig_t, "sig_age_s": _age(sig_t),
+        "grade": quality(sig, freq) if sig is not None else "",
+        "series": series[-LINK_SERIES:],
+        "freq": freq, "band": band(freq) if freq else None, "channel": _channel(freq),
+        "ssid": st.get("ssid"), "ip": st.get("ip"),
+        "station_t": (reply or {}).get("t"),
+        "rtt": med, "timeouts": timeouts, "window_s": LINK_WINDOW_S,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -464,6 +574,7 @@ def build_state(data_dir=DATA, roots=(ROOT,), with_weather=True):
         "commands": commands, "polls_hidden": polls_hidden,
         "feedback": fb, "noise": noise, "event_counts": counts,
         "device_order": DEVICE_ORDER,
+        "link": build_link(rows, data_dir),
         "focus": read_focus_run(focus_dir),
         "guide": build_guide(rows),
         "preview": previews[0] if previews else None,     # snapshot.py reads this
