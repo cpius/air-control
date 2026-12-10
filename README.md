@@ -418,6 +418,7 @@ keep the Bayer mosaic, so every metric folds 2×2 superpixels first).
 | `capture/guide.py` | Guiding on 4400: `state`, `connect`, `expose`, `loop`, `start`, `stop`. |
 | `pointing/solve_center.py` | Plate-solve-and-center via native `start_auto_goto` (horizon-guarded). |
 | `rig/telemetry.py` | Log supply voltage + the Air's undervolt flag to CSV, so a flat battery is distinguishable from a crash. |
+| `rig/dewcheck.py` | Start-of-session dew check: one dry-run `dewctl` tick (margin, wanted duty) and whether a live `dewctl` is heating; run at the end of `rigstatus.py`. |
 | `lib/main_image.py` | Native MainImageSocket client on 4800: pull the last captured frame. |
 | `lib/guide_image.py` | Watch the guide camera live on 4500, without disturbing the main camera. |
 | `lib/joystick.py` | Directional mount control on 4400 (`scope_move`) + slew-rate calibration. |
